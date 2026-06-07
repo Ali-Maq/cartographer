@@ -5,9 +5,15 @@
 > map — nodes appear, dependencies connect, clusters re-form, and a narrator
 > describes what just changed and why it matters structurally.
 
+*Built for the SpacetimeDB Launchpad Hackathon (NYC, a16z Tech Week).*
+
 **Live demo:** https://cartographer-pi.vercel.app
+**Code:** https://github.com/Ali-Maq/cartographer
 **Backend:** SpacetimeDB module `amy-cartographer` on Maincloud
 (dashboard: https://spacetimedb.com/amy-cartographer)
+
+![Cartographer — live architecture constellation](docs/01-constellation.png)
+![Multiplayer cursors + live presence](docs/02-multiplayer-cursors.png)
 
 ---
 

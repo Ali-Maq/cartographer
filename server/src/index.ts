@@ -168,6 +168,21 @@ export const init = spacetimedb.init((ctx) => {
   ctx.db.gcTick.insert({ scheduledId: 0n, scheduledAt: ScheduleAt.interval(30_000_000n) }); // 30s
 });
 
+// When a client disconnects, mark its sessions + cursors offline so the live
+// presence list and cursor layer don't accumulate ghosts from closed tabs.
+export const onDisconnect = spacetimedb.clientDisconnected((ctx) => {
+  for (const s of [...ctx.db.session.iter()]) {
+    if (s.online && s.identity.equals(ctx.sender)) {
+      ctx.db.session.id.update({ ...s, online: false });
+    }
+  }
+  for (const c of [...ctx.db.cursor.iter()]) {
+    if (c.online && c.identity.equals(ctx.sender)) {
+      ctx.db.cursor.sessionId.update({ ...c, online: false });
+    }
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Project + session
 // ---------------------------------------------------------------------------
