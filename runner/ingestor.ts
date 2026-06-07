@@ -52,6 +52,11 @@ function log(...a: any[]) {
 class Ingestor {
   private conn: any;
   private projectId: bigint | undefined;
+  private myIdentity: any;
+  // Presence: the ingestor registers one session representing the agent it
+  // watches, and moves that session's cursor to each edited node so viewers see
+  // a live "the agent is working here" flag hop around the map.
+  private sessionId: bigint | undefined;
   private graph = new ProjectGraph();
   // Local provenance counter for upsert/delete changeSeq (NOT the server seq).
   private changeSeq = 0n;
@@ -78,6 +83,7 @@ class Ingestor {
             fs.writeFileSync(TOKEN_FILE, token);
           } catch {}
         }
+        this.myIdentity = identity;
         log(`connected as ${identity.toHexString().slice(0, 12)}… root=${PROJECT_ROOT}`);
         this.subscribe(ctx);
       })
@@ -110,8 +116,69 @@ class Ingestor {
         this.projectId = p.id;
         log(`adopted project id=${p.id}`);
         this.bootstrapAndPush();
+        this.ensureSession();
       }
     });
+    // Capture our own session id once startSession lands, so we can drive its
+    // presence cursor.
+    const adoptSession = (s: any) => {
+      if (
+        this.sessionId === undefined &&
+        this.projectId !== undefined &&
+        s.projectId === this.projectId &&
+        this.sameIdentity(s.identity)
+      ) {
+        this.sessionId = s.id;
+        log(`presence session id=${s.id} (${s.label})`);
+      }
+    };
+    this.conn.db.session.onInsert((_c: any, s: any) => adoptSession(s));
+    this.conn.db.session.onUpdate((_c: any, _o: any, s: any) => adoptSession(s));
+  }
+
+  // Register (once) a presence session representing the watched agent. The
+  // cursor for this session then follows each edit. Idempotent server-side
+  // (startSession dedupes by identity+project).
+  private ensureSession() {
+    if (this.projectId === undefined) return;
+    // If a session for us already exists in cache, adopt it; else create one.
+    for (const s of this.conn.db.session.iter()) {
+      if (s.projectId === this.projectId && this.sameIdentity(s.identity)) {
+        this.sessionId = s.id;
+        break;
+      }
+    }
+    this.conn.reducers.startSession({
+      projectId: this.projectId,
+      kind: 'claude',
+      label: 'Claude Code',
+      model: undefined,
+      color: '#22c55e',
+    });
+  }
+
+  // Compare a row's identity to ours (hex string is the most portable form).
+  private sameIdentity(other: any): boolean {
+    const a = this.myIdentity?.toHexString?.();
+    const b = other?.toHexString?.();
+    return !!a && !!b && a === b;
+  }
+
+  // Move our presence cursor to the node touched by an editor event.
+  private moveEditorCursor(ev: any) {
+    if (this.sessionId === undefined || this.projectId === undefined) return;
+    if (!ev.nodeKey) return;
+    try {
+      this.conn.reducers.moveCursor({
+        sessionId: this.sessionId,
+        projectId: this.projectId,
+        label: ev.actorName || 'Claude Code',
+        color: ev.actorColor || '#22c55e',
+        activeNodeKey: ev.nodeKey,
+      });
+    } catch (e) {
+      log('moveCursor failed', e);
+    }
   }
 
   private resolveProject(ctx: any) {
@@ -120,6 +187,7 @@ class Ingestor {
         this.projectId = p.id;
         log(`found project id=${p.id} (${p.name})`);
         this.bootstrapAndPush();
+        this.ensureSession();
         return;
       }
     }
@@ -223,6 +291,9 @@ class Ingestor {
     const id = ev.id.toString();
     if (this.processed.has(id)) return;
     this.processed.add(id);
+    // Presence: hop the agent cursor to the touched node on any *editor* event
+    // (not our own structural bookkeeping), so viewers see where work is happening.
+    if (ev.actorName !== ACTOR_NAME && ev.nodeKey) this.moveEditorCursor(ev);
     // Don't loop on our own structural events.
     if (ev.actorName === ACTOR_NAME && ev.structural) return;
     // Serialize.

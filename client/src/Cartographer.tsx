@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   ReactFlowProvider,
@@ -54,6 +54,66 @@ function CartographerInner() {
     useCartographerGraph();
 
   const positions = useElkLayout(nodes, edges);
+
+  // ---- Viewer presence: register a session + broadcast a cursor on hover ----
+  // Every browser viewing the map becomes a live coloured cursor that follows
+  // the node they hover — so multiple humans (and the agent) share the map.
+  const viewer = useMemo(() => getOrCreateViewer(), []);
+  const projectId = project ? (project.id as bigint) : undefined;
+  // The live DbConnection (with .reducers/.identity) lives behind getConnection().
+  const db = (conn as { getConnection?: () => any }).getConnection?.() ?? null;
+  const myHex = identityHex(db?.identity);
+  const mySessionId = useMemo(() => {
+    if (!myHex) return undefined;
+    return sessions.find((s) => identityHex(s.identity) === myHex)?.id;
+  }, [sessions, myHex]);
+
+  const startedRef = useRef(false);
+  useEffect(() => {
+    if (startedRef.current) return;
+    if (!conn.isActive || !ready || projectId === undefined || !db) return;
+    startedRef.current = true;
+    try {
+      db.reducers.startSession({
+        projectId,
+        kind: 'human',
+        label: viewer.label,
+        model: undefined,
+        color: viewer.color,
+      });
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error('[cartographer] startSession failed', e);
+    }
+  }, [conn, db, ready, projectId, viewer]);
+
+  // Broadcast our cursor when the hovered node changes (de-duped).
+  const lastNodeRef = useRef<string | undefined>(undefined);
+  const broadcastCursor = useCallback(
+    (nodeKey: string) => {
+      if (mySessionId === undefined || projectId === undefined || !db) return;
+      if (lastNodeRef.current === nodeKey) return;
+      lastNodeRef.current = nodeKey;
+      try {
+        db.reducers.moveCursor({
+          sessionId: mySessionId,
+          projectId,
+          label: viewer.label,
+          color: viewer.color,
+          activeNodeKey: nodeKey,
+        });
+      } catch {
+        /* never let presence break the UI */
+      }
+    },
+    [db, mySessionId, projectId, viewer]
+  );
+
+  // Don't render our own flag back to ourselves.
+  const otherCursors = useMemo(
+    () => cursors.filter((c) => c.sessionId !== mySessionId),
+    [cursors, mySessionId]
+  );
 
   // The `fitView` prop only fires on first mount — before elk has positioned
   // anything — so it fits origin-stacked nodes. Re-fit once the first real
@@ -215,6 +275,8 @@ function CartographerInner() {
           defaultEdgeOptions={{ type: 'default' }}
           nodesDraggable
           elementsSelectable
+          onNodeMouseEnter={(_e, n) => broadcastCursor(n.id)}
+          onNodeClick={(_e, n) => broadcastCursor(n.id)}
         >
           <Background
             variant={BackgroundVariant.Dots}
@@ -231,7 +293,7 @@ function CartographerInner() {
             nodeColor={(n) => miniMapColor(n.type)}
           />
         </ReactFlow>
-        <CursorOverlay cursors={cursors} positions={positions} />
+        <CursorOverlay cursors={otherCursors} positions={positions} />
       </div>
 
       <Sidebar
@@ -294,6 +356,9 @@ function Sidebar(props: {
   } = props;
 
   const ticker = events.slice(0, 40);
+  // Only show currently-connected sessions so stale/disconnected viewers don't
+  // clutter the presence list.
+  const onlineSessions = sessions.filter((s) => s.online);
 
   return (
     <aside className="carto-side">
@@ -330,10 +395,10 @@ function Sidebar(props: {
       <section className="carto-presence">
         <div className="carto-side__title">Presence</div>
         <div className="carto-presence__list">
-          {sessions.length === 0 ? (
+          {onlineSessions.length === 0 ? (
             <div className="carto-empty">no sessions</div>
           ) : (
-            sessions.map((s) => {
+            onlineSessions.map((s) => {
               const focusing = cursors.some((c) => c.sessionId === s.id);
               return (
                 <div
@@ -434,6 +499,32 @@ function Stat({ label, value }: { label: string; value: number }) {
 // --------------------------------------------------------------------------
 // Helpers to attribute a node to its last editor's session color/name.
 // --------------------------------------------------------------------------
+// A stable per-browser viewer identity (label + colour), persisted so a reload
+// keeps the same presence. Used for this viewer's multiplayer cursor.
+function getOrCreateViewer(): { label: string; color: string } {
+  const KEY = 'cartographer.viewer';
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) return JSON.parse(saved);
+  } catch {
+    /* ignore */
+  }
+  const palette = [
+    '#ff6b6b', '#ffd166', '#06d6a0', '#4d96ff',
+    '#c77dff', '#ff9f1c', '#2ec4b6', '#e76f51',
+  ];
+  const pick = Math.floor((Date.now() % palette.length));
+  const color = palette[pick];
+  const label = 'Viewer-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+  const v = { label, color };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(v));
+  } catch {
+    /* ignore */
+  }
+  return v;
+}
+
 function identityHex(id: unknown): string | undefined {
   if (id == null) return undefined;
   const anyId = id as { toHexString?: () => string };
