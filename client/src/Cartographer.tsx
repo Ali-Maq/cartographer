@@ -63,16 +63,22 @@ function CartographerInner() {
   // The live DbConnection (with .reducers/.identity) lives behind getConnection().
   const db = (conn as { getConnection?: () => any }).getConnection?.() ?? null;
   const myHex = identityHex(db?.identity);
-  const mySessionId = useMemo(() => {
+  const mySession = useMemo(() => {
     if (!myHex) return undefined;
-    return sessions.find((s) => identityHex(s.identity) === myHex)?.id;
+    return sessions.find((s) => identityHex(s.identity) === myHex);
   }, [sessions, myHex]);
+  const mySessionId = mySession?.id;
 
-  const startedRef = useRef(false);
+  const startAttemptRef = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (startedRef.current) return;
-    if (!conn.isActive || !ready || projectId === undefined || !db) return;
-    startedRef.current = true;
+    if (!conn.isActive || !ready || projectId === undefined || !db || !myHex) return;
+    if (mySession?.online) {
+      startAttemptRef.current = undefined;
+      return;
+    }
+    const attemptKey = `${projectId.toString()}:${myHex}:${mySession?.id?.toString() ?? 'new'}`;
+    if (startAttemptRef.current === attemptKey) return;
+    startAttemptRef.current = attemptKey;
     try {
       db.reducers.startSession({
         projectId,
@@ -85,7 +91,7 @@ function CartographerInner() {
       // eslint-disable-next-line no-console
       console.error('[cartographer] startSession failed', e);
     }
-  }, [conn, db, ready, projectId, viewer]);
+  }, [conn, db, ready, projectId, viewer, myHex, mySession]);
 
   // Broadcast our cursor when the hovered node changes (de-duped).
   const lastNodeRef = useRef<string | undefined>(undefined);
