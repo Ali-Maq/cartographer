@@ -1,0 +1,24 @@
+{
+  "name": "cartographer-runner",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Cartographer runner pipeline: PostToolUse capture hook + tree-sitter ingestor that turns file edits into a live structural graph in SpacetimeDB.",
+  "scripts": {
+    "ingestor": "tsx ingestor.ts",
+    "narrator": "tsx narrator.ts"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "graphology": "0.26.0",
+    "graphology-communities-louvain": "^2.0.2",
+    "parse-diff": "0.12.0",
+    "spacetimedb": "2.4.1",
+    "tree-sitter": "0.25.0",
+    "tree-sitter-typescript": "0.23.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3"
+  }
+}

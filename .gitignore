@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+**/node_modules/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+
+# secrets & local config — NEVER commit
+.env
+.env.*
+!.env.example
+!.env.production
+*.local
+**/.*token*
+runner/.cartographer_ingestor_token
+runner/.narrator_token
+runner/hooks/.cartographer_hook_token
+
+# narrator audio cache
+runner/audio/
+
+# vercel
+.vercel/
+
+# misc
+.DS_Store
+*.log

@@ -1,0 +1,569 @@
+/* Cartographer — dark "Atelier" charcoal map aesthetic
+   ------------------------------------------------------------------------- */
+:root {
+  --bg: #14171c;
+  --bg-2: #181b21;
+  --panel: #1b1f26;
+  --panel-2: #20242c;
+  --line: #2a2f37;
+  --line-2: #343a44;
+  --ink: #e7e9ee;
+  --ink-dim: #aab1bd;
+  --ink-faint: #6b7280;
+  --accent: #6cb6ff;
+  --accent-warm: #f2c14e;
+  --good: #5aa66b;
+  --bad: #e06c5a;
+
+  --radius: 12px;
+  --radius-sm: 8px;
+  --side-w: 360px;
+
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+/* ---- layout ----------------------------------------------------------- */
+.carto-root {
+  display: grid;
+  grid-template-columns: 1fr var(--side-w);
+  height: 100vh;
+  width: 100vw;
+}
+
+.carto-canvas {
+  position: relative;
+  background:
+    radial-gradient(1200px 700px at 30% -10%, #1d222b 0%, transparent 60%),
+    var(--bg);
+  overflow: hidden;
+}
+
+/* ---- React Flow surface ---------------------------------------------- */
+.react-flow {
+  --xy-edge-stroke-default: #404754;
+  --xy-edge-stroke-selected-default: var(--accent);
+  background: transparent;
+}
+
+.carto-controls {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.4);
+}
+.carto-controls button {
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  color: var(--ink-dim);
+  fill: var(--ink-dim);
+}
+.carto-controls button:hover {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+
+.carto-minimap {
+  background: var(--panel) !important;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* ---- edges ------------------------------------------------------------ */
+.carto-edge .react-flow__edge-path {
+  stroke-width: 1.4;
+  stroke: #3c434f;
+}
+.carto-edge--import .react-flow__edge-path {
+  stroke: #4a5160;
+}
+.carto-edge--call .react-flow__edge-path {
+  stroke: #5a6275;
+  stroke-dasharray: 4 3;
+}
+.react-flow__edge.animated .react-flow__edge-path {
+  stroke: var(--accent);
+  stroke-width: 2;
+  filter: drop-shadow(0 0 4px rgba(108, 182, 255, 0.5));
+}
+
+/* ---- nodes ------------------------------------------------------------ */
+.carto-node {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 150px;
+  max-width: 230px;
+  padding: 9px 12px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--line-2);
+  border-left: 3px solid var(--carto-accent, var(--accent));
+  border-radius: 10px;
+  color: var(--ink);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
+  transition: border-color 0.18s ease, transform 0.12s ease,
+    box-shadow 0.18s ease;
+}
+.carto-node:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
+}
+.carto-node.is-focused {
+  border-color: var(--carto-ring);
+  box-shadow: 0 0 0 1px var(--carto-ring), 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+
+.carto-node--module {
+  background: linear-gradient(180deg, #232036, #1c1a2a);
+}
+.carto-node--service {
+  border-radius: 22px;
+  background: linear-gradient(180deg, #18282c, #142023);
+}
+.carto-node--symbol {
+  min-width: 120px;
+  padding: 6px 10px;
+  opacity: 0.94;
+}
+
+.carto-node__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  box-shadow: 0 0 6px currentColor;
+}
+
+.carto-node__body {
+  min-width: 0;
+}
+.carto-node__label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.carto-node__meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+.carto-node__loc {
+  font-size: 10px;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+}
+.carto-tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--ink-dim);
+}
+.carto-tag--domain {
+  background: rgba(108, 182, 255, 0.14);
+  color: var(--accent);
+}
+
+.carto-handle {
+  width: 6px;
+  height: 6px;
+  background: var(--line-2);
+  border: none;
+}
+
+/* pulse ring fired on edit */
+.carto-pulse {
+  position: absolute;
+  inset: -2px;
+  border-radius: 12px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ---- cursor presence overlay ----------------------------------------- */
+.carto-cursor-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 5;
+}
+.carto-cursor {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  transform: translate(-2px, -14px);
+  will-change: transform;
+}
+.carto-cursor__pin {
+  width: 9px;
+  height: 9px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(45deg);
+}
+.carto-cursor__label {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid;
+  background: rgba(15, 17, 21, 0.9);
+  white-space: nowrap;
+}
+
+/* ---- sidebar ---------------------------------------------------------- */
+.carto-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+
+.carto-side__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.carto-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.carto-brand__mark {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background:
+    conic-gradient(from 210deg, #6cb6ff, #b08cff, #56c7d6, #6cb6ff);
+  box-shadow: 0 0 14px rgba(108, 182, 255, 0.45);
+}
+.carto-brand__name {
+  font-weight: 700;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+.carto-brand__sub {
+  font-size: 10.5px;
+  color: var(--ink-faint);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.carto-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--ink-faint);
+}
+.carto-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ink-faint);
+}
+.carto-status.is-on {
+  color: var(--good);
+}
+.carto-status.is-on .carto-status__dot {
+  background: var(--good);
+  box-shadow: 0 0 8px var(--good);
+  animation: carto-blink 2s infinite;
+}
+.carto-status.is-off {
+  color: var(--bad);
+}
+.carto-status.is-off .carto-status__dot {
+  background: var(--bad);
+}
+
+/* project block */
+.carto-project {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.carto-project__name {
+  font-size: 14px;
+  font-weight: 600;
+}
+.carto-project__path {
+  font-size: 11px;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.carto-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 13px;
+}
+.carto-stat {
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 8px;
+  text-align: center;
+}
+.carto-stat__value {
+  font-size: 19px;
+  font-weight: 700;
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.carto-stat__label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--ink-faint);
+  margin-top: 1px;
+}
+
+.carto-side__title {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--ink-faint);
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+/* presence */
+.carto-presence {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.carto-presence__list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.carto-agent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.carto-agent.is-off {
+  opacity: 0.42;
+}
+.carto-agent__chip {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.carto-agent__name {
+  font-weight: 600;
+}
+.carto-agent__model {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--ink-faint);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.carto-agent__live {
+  margin-left: auto;
+  color: var(--good);
+  font-size: 9px;
+  animation: carto-blink 1.3s infinite;
+}
+
+/* activity feed */
+.carto-feed {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 18px 0;
+}
+.carto-feed__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.carto-mute {
+  position: relative;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--ink-dim);
+  font-size: 13px;
+  line-height: 1;
+  padding: 4px 7px;
+  cursor: pointer;
+}
+.carto-mute:hover {
+  border-color: var(--line-2);
+}
+.carto-mute.is-muted {
+  opacity: 0.6;
+}
+.carto-mute__badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  background: var(--accent);
+  color: #0c0f14;
+  font-size: 9px;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0 4px;
+  min-width: 14px;
+  text-align: center;
+}
+
+.carto-feed__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 18px;
+  margin-right: -8px;
+  padding-right: 8px;
+}
+.carto-feed__item {
+  display: flex;
+  gap: 9px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 9px 10px;
+}
+.carto-feed__bar {
+  width: 3px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: var(--accent);
+}
+.carto-feed__main {
+  min-width: 0;
+  flex: 1;
+}
+.carto-feed__top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 3px;
+}
+.carto-feed__actor {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.carto-feed__kind {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  font-weight: 700;
+  color: var(--accent);
+  background: rgba(108, 182, 255, 0.12);
+  border-radius: 4px;
+  padding: 1px 5px;
+}
+.carto-feed__time {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+}
+.carto-feed__summary {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  line-height: 1.4;
+}
+.carto-feed__diff {
+  font-size: 10.5px;
+  font-family: var(--mono);
+  color: var(--ink-faint);
+  margin-top: 3px;
+}
+
+.carto-empty {
+  font-size: 12px;
+  color: var(--ink-faint);
+  font-style: italic;
+  padding: 6px 0;
+}
+
+/* scrollbar */
+.carto-feed__list::-webkit-scrollbar {
+  width: 8px;
+}
+.carto-feed__list::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 8px;
+}
+.carto-feed__list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@keyframes carto-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* responsive: stack sidebar under map on narrow screens */
+@media (max-width: 880px) {
+  .carto-root {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr auto;
+  }
+  .carto-side {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    max-height: 42vh;
+  }
+}
